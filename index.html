@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jurnal Kas & Barang Mobile</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body class="bg-gray-100 font-sans pb-20">
+
+    <script>
+        const JSONBIN_BIN_ID = '6a4d9c1dda38895dfe3da246';
+        const JSONBIN_API_KEY = '$2a$10$nZR815JzQHh8aNIf18nE7.96PD2aj7sRcDDyIyx.4jJDtkDHayBju';
+        const API_URL = `https://api.jsonbin.io/v3/b/${JSONBIN_BIN_ID}`;
+    </script>
+
+    <header class="bg-blue-600 text-white p-4 sticky top-0 z-40 shadow-md flex justify-between items-center">
+        <h1 class="text-xl font-bold"><i class="fa-solid fa-wallet mr-2"></i>FinTrack Mobile</h1>
+        <button onclick="fetchData()" class="text-white hover:text-blue-200">
+            <i id="sync-icon" class="fa-solid fa-rotate"></i>
+        </button>
+    </header>
+
+    <main class="p-4 max-w-md mx-auto">
+        
+        <div id="loading" class="hidden text-center my-8">
+            <i class="fa-solid fa-circle-notch animate-spin text-3xl text-blue-600"></i>
+            <p class="text-gray-500 mt-2 text-sm">Sinkronisasi data cloud...</p>
+        </div>
+
+        <section id="screen-dashboard" class="space-y-4">
+            <h2 class="text-lg font-semibold text-gray-700">Dashboard Monitor</h2>
+            
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200">
+                <p class="text-xs text-gray-400 uppercase font-bold tracking-wider">Total Kas Tersedia</p>
+                <h3 id="dash-total-kas" class="text-2xl font-bold text-gray-800 mt-1">Rp 0</h3>
+                <div class="grid grid-cols-2 gap-2 mt-4 pt-4 border-t border-gray-100">
+                    <div>
+                        <p class="text-xs text-green-500 font-semibold"><i class="fa-solid fa-arrow-down-long mr-1"></i>Kas Masuk</p>
+                        <p id="dash-kas-masuk" class="text-sm font-bold text-gray-700">Rp 0</p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-red-500 font-semibold"><i class="fa-solid fa-arrow-up-long mr-1"></i>Kas Keluar</p>
+                        <p id="dash-kas-keluar" class="text-sm font-bold text-gray-700">Rp 0</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200">
+                <p class="text-xs text-gray-400 uppercase font-bold tracking-wider">Logistik & Barang</p>
+                <div class="grid grid-cols-2 gap-2 mt-2">
+                    <div class="bg-green-50 p-3 rounded-lg">
+                        <p class="text-xs text-green-700 font-semibold">Barang Masuk</p>
+                        <p id="dash-barang-masuk" class="text-lg font-bold text-green-800">0 Pcs</p>
+                    </div>
+                    <div class="bg-red-50 p-3 rounded-lg">
+                        <p class="text-xs text-red-700 font-semibold">Barang Keluar</p>
+                        <p id="dash-barang-keluar" class="text-lg font-bold text-red-800">0 Pcs</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="screen-input" class="hidden space-y-4">
+            <h2 id="form-title" class="text-lg font-semibold text-gray-700">Tambah Transaksi</h2>
+            <form id="tx-form" onsubmit="saveTransaksi(event)" class="bg-white p-4 rounded-xl shadow-sm border border-gray-200 space-y-3">
+                <input type="hidden" id="form-id">
+                
+                <div>
+                    <label class="block text-xs font-bold text-gray-600 mb-1">Jenis Transaksi</label>
+                    <select id="form-jenis" class="w-full p-2 border rounded-lg bg-gray-50 focus:ring-2 focus:ring-blue-500 outline-none" required>
+                        <option value="Kas Masuk">Kas Masuk (Pendapatan/Uang)</option>
+                        <option value="Kas Keluar">Kas Keluar (Pengeluaran/Uang)</option>
+                        <option value="Barang Masuk">Barang Masuk (Logistik/Aset)</option>
+                        <option value="Barang Keluar">Barang Keluar (Logistik/Aset)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-gray-600 mb-1">Tanggal</label>
+                    <input type="date" id="form-tanggal" class="w-full p-2 border rounded-lg bg-gray-50 focus:ring-2 focus:ring-blue-500 outline-none" required>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-gray-600 mb-1">Keterangan / Nama Barang</label>
+                    <input type="text" id="form-keterangan" placeholder="Contoh: Iuran bulanan / Kertas HVS" class="w-full p-2 border rounded-lg bg-gray-50 focus:ring-2 focus:ring-blue-500 outline-none" required>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-gray-600 mb-1">Jumlah (Nominal Rp / Kuantitas Pcs)</label>
+                    <input type="number" id="form-jumlah" placeholder="0" class="w-full p-2 border rounded-lg bg-gray-50 focus:ring-2 focus:ring-blue-500 outline-none" required>
+                </div>
+
+                <div class="flex space-x-2 pt-2">
+                    <button type="button" onclick="switchScreen('dashboard')" class="w-1/2 bg-gray-300 text-gray-700 p-2.5 rounded-lg font-semibold text-sm">Batal</button>
+                    <button type="submit" class="w-1/2 bg-blue-600 text-white p-2.5 rounded-lg font-semibold text-sm shadow-md shadow-blue-200">Simpan</button>
+                </div>
+            </form>
+        </section>
+
+        <section id="screen-jurnal" class="hidden space-y-4">
+            <div class="flex justify-between items-center">
+                <h2 class="text-lg font-semibold text-gray-700">Riwayat Jurnal</h2>
+                <button onclick="exportToExcel()" class="bg-emerald-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm flex items-center gap-1">
+                    <i class="fa-solid fa-file-excel text-sm"></i> Export Excel
+                </button>
+            </div>
+
+            <div id="jurnal-container" class="space-y-2">
+                </div>
+        </section>
+
+    </main>
+
+    <nav class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 shadow-xl flex justify-around py-2 z-50">
+        <button onclick="switchScreen('dashboard')" id="nav-dashboard" class="flex flex-col items-center text-blue-600 text-xs font-medium">
+            <i class="fa-solid fa-chart-pie text-lg mb-0.5"></i> Monitor
+        </button>
+        <button onclick="openFormAdd()" id="nav-input" class="flex flex-col items-center text-gray-400 text-xs font-medium">
+            <i class="fa-solid fa-circle-plus text-lg mb-0.5"></i> Input
+        </button>
+        <button onclick="switchScreen('jurnal')" id="nav-jurnal" class="flex flex-col items-center text-gray-400 text-xs font-medium">
+            <i class="fa-solid fa-book text-lg mb-0.5"></i> Jurnal
+        </button>
+    </nav>
+
+    <script>
+        let dbState = { transaksi: [] };
+
+        // Sinkronisasi data awal saat aplikasi dimuat
+        document.addEventListener("DOMContentLoaded", () => {
+            // Set default date picker hari ini
+            document.getElementById('form-tanggal').value = new Date().toISOString().split('T')[0];
+            fetchData();
+        });
+
+        // Manajemen Navigasi Screen
+        function switchScreen(screenName) {
+            const screens = ['dashboard', 'input', 'jurnal'];
+            screens.forEach(s => {
+                document.getElementById(`screen-${s}`).classList.add('hidden');
+                document.getElementById(`nav-${s}`).classList.replace('text-blue-600', 'text-gray-400');
+            });
+
+            document.getElementById(`screen-${screenName}`).classList.remove('hidden');
+            document.getElementById(`nav-${screenName}`).classList.replace('text-gray-400', 'text-blue-600');
+        }
+
+        function openFormAdd() {
+            document.getElementById('form-title').innerText = "Tambah Transaksi";
+            document.getElementById('tx-form').reset();
+            document.getElementById('form-id').value = '';
+            document.getElementById('form-tanggal').value = new Date().toISOString().split('T')[0];
+            switchScreen('input');
+        }
+
+        // GET DATA (Read dari jsonbin.io)
+        async function fetchData() {
+            showLoading(true);
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'GET',
+                    headers: { 'X-Master-Key': JSONBIN_API_KEY }
+                });
+                if (!response.ok) throw new Error('Gagal mengambil data cloud');
+                const result = await response.json();
+                dbState = result.record || { transaksi: [] };
+                calculateDashboard();
+                renderJurnal();
+            } catch (error) {
+                alert('Error: ' + error.message + '. Periksa API Key dan Bin ID Anda.');
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        // POST/PUT DATA (Save ke jsonbin.io)
+        async function pushDataToCloud() {
+            showLoading(true);
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Master-Key': JSONBIN_API_KEY
+                    },
+                    body: JSON.stringify(dbState)
+                });
+                if (!response.ok) throw new Error('Gagal memperbarui data cloud');
+                calculateDashboard();
+                renderJurnal();
+            } catch (error) {
+                alert('Gagal menyimpan ke cloud: ' + error.message);
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        // SIMPAN & EDIT PROSES
+        function saveTransaksi(e) {
+            e.preventDefault();
+            
+            const id = document.getElementById('form-id').value;
+            const jenis = document.getElementById('form-jenis').value;
+            const tanggal = document.getElementById('form-tanggal').value;
+            const keterangan = document.getElementById('form-keterangan').value;
+            const jumlah = parseInt(document.getElementById('form-jumlah').value);
+
+            if (id) {
+                // Proses Edit Data
+                const index = dbState.transaksi.findIndex(t => t.id === id);
+                if (index !== -1) {
+                    dbState.transaksi[index] = { id, jenis, tanggal, keterangan, jumlah };
+                }
+            } else {
+                // Proses Input Baru
+                const newTx = {
+                    id: 'tx_' + Math.random().toString(36).substr(2, 9),
+                    jenis, tanggal, keterangan, jumlah
+                };
+                dbState.transaksi.push(newTx);
+            }
+
+            pushDataToCloud();
+            switchScreen('dashboard');
+        }
+
+        // EDIT TRIGGER
+        function triggerEdit(id) {
+            const tx = dbState.transaksi.find(t => t.id === id);
+            if (!tx) return;
+
+            document.getElementById('form-title').innerText = "Edit Transaksi";
+            document.getElementById('form-id').value = tx.id;
+            document.getElementById('form-jenis').value = tx.jenis;
+            document.getElementById('form-tanggal').value = tx.tanggal;
+            document.getElementById('form-keterangan').value = tx.keterangan;
+            document.getElementById('form-jumlah').value = tx.jumlah;
+
+            switchScreen('input');
+        }
+
+        // HAPUS DATA
+        function triggerHapus(id) {
+            if (confirm("Apakah Anda yakin ingin menghapus data ini?")) {
+                dbState.transaksi = dbState.transaksi.filter(t => t.id !== id);
+                pushDataToCloud();
+            }
+        }
+
+        // KALKULASI UTK MONITOR DASHBOARD
+        function calculateDashboard() {
+            let kasMasuk = 0, kasKeluar = 0, brgMasuk = 0, brgKeluar = 0;
+
+            dbState.transaksi.forEach(t => {
+                if (t.jenis === 'Kas Masuk') kasMasuk += t.jumlah;
+                else if (t.jenis === 'Kas Keluar') kasKeluar += t.jumlah;
+                else if (t.jenis === 'Barang Masuk') brgMasuk += t.jumlah;
+                else if (t.jenis === 'Barang Keluar') brgKeluar += t.jumlah;
+            });
+
+            document.getElementById('dash-total-kas').innerText = formatRupiah(kasMasuk - kasKeluar);
+            document.getElementById('dash-kas-masuk').innerText = formatRupiah(kasMasuk);
+            document.getElementById('dash-kas-keluar').innerText = formatRupiah(kasKeluar);
+            document.getElementById('dash-barang-masuk').innerText = `${brgMasuk} Pcs`;
+            document.getElementById('dash-barang-keluar').innerText = `${brgKeluar} Pcs`;
+        }
+
+        // RENDER TAMPILAN JURNAL
+        function renderJurnal() {
+            const container = document.getElementById('jurnal-container');
+            container.innerHTML = '';
+
+            if (dbState.transaksi.length === 0) {
+                container.innerHTML = `<p class="text-center text-sm text-gray-400 py-8">Belum ada riwayat transaksi.</p>`;
+                return;
+            }
+
+            // Urutkan berdasarkan tanggal terbaru
+            const sortedTx = [...dbState.transaksi].sort((a, b) => new Date(b.tanggal) - new Date(a.tanggal));
+
+            sortedTx.forEach(t => {
+                const isMasuk = t.jenis.includes('Masuk');
+                const isBarang = t.jenis.includes('Barang');
+                const badgeColor = isMasuk ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800';
+                const valueFormatted = isBarang ? `${t.jumlah} Pcs` : formatRupiah(t.jumlah);
+
+                const card = document.createElement('div');
+                card.className = "bg-white p-3 rounded-xl shadow-sm border border-gray-200 flex justify-between items-center";
+                card.innerHTML = `
+                    <div class="space-y-1">
+                        <span class="text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${badgeColor}">${t.jenis}</span>
+                        <h4 class="text-sm font-semibold text-gray-800">${t.keterangan}</h4>
+                        <p class="text-[11px] text-gray-400"><i class="fa-regular fa-calendar mr-1"></i>${formatTanggal(t.tanggal)}</p>
+                    </div>
+                    <div class="text-right flex flex-col items-end gap-1.5">
+                        <span class="text-sm font-bold ${isMasuk ? 'text-green-600' : 'text-red-600'}">${isMasuk ? '+' : '-'} ${valueFormatted}</span>
+                        <div class="flex space-x-2 text-xs">
+                            <button onclick="triggerEdit('${t.id}')" class="text-blue-500 hover:text-blue-700 font-medium"><i class="fa-solid fa-pen-to-square"></i></button>
+                            <button onclick="triggerHapus('${t.id}')" class="text-red-400 hover:text-red-600 font-medium"><i class="fa-solid fa-trash"></i></button>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        // EXPORT KE EXCEL (SheetJS)
+        function exportToExcel() {
+            if (dbState.transaksi.length === 0) {
+                alert('Tidak ada data untuk di-export!');
+                return;
+            }
+
+            // Memetakan struktur data rapi untuk Excel
+            const reportData = dbState.transaksi.map((t, idx) => ({
+                'No': idx + 1,
+                'Tanggal': t.tanggal,
+                'Jenis Jurnal': t.jenis,
+                'Keterangan/Nama Barang': t.keterangan,
+                'Nominal (Rp)': t.jenis.includes('Kas') ? t.jumlah : 0,
+                'Jumlah Barang (Pcs)': t.jenis.includes('Barang') ? t.jumlah : 0
+            }));
+
+            const worksheet = XLSX.utils.json_to_sheet(reportData);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, "Jurnal Keuangan & Barang");
+            
+            // Generate nama file unik berbasis tanggal saat ini
+            const dateStr = new Date().toISOString().split('T')[0];
+            XLSX.writeFile(workbook, `Laporan_Jurnal_${dateStr}.xlsx`);
+        }
+
+        // HELPER UTILITY
+        function formatRupiah(angka) {
+            return 'Rp ' + Math.abs(angka).toLocaleString('id-ID');
+        }
+
+        function formatTanggal(stringTanggal) {
+            const options = { year: 'numeric', month: 'short', day: 'numeric' };
+            return new Date(stringTanggal).toLocaleDateString('id-ID', options);
+        }
+
+        function showLoading(status) {
+            const loader = document.getElementById('loading');
+            const syncIcon = document.getElementById('sync-icon');
+            if (status) {
+                loader.classList.remove('hidden');
+                if(syncIcon) syncIcon.classList.add('animate-spin');
+            } else {
+                loader.classList.add('hidden');
+                if(syncIcon) syncIcon.classList.remove('animate-spin');
+            }
+        }
+    </script>
+</body>
+</html>
